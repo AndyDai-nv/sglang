@@ -175,6 +175,7 @@ class SchedulerWeightUpdaterManager:
     stashed_model_static_state: Any = None
     # replicated on every TP rank, so a rejected call returns on all ranks before any barrier
     _session: Optional[_WeightUpdateSession] = None
+    _finalization_failed: bool = False
     _plugin_state: Dict[str, Any] = field(default_factory=dict)
     _lora_stash: Dict[str, Dict[str, torch.Tensor]] = field(default_factory=dict)
     _lora_applied_names: Dict[str, frozenset] = field(default_factory=dict)
@@ -182,6 +183,15 @@ class SchedulerWeightUpdaterManager:
 
     def __post_init__(self) -> None:
         self.tp_cpu_group = get_parallel().tp_group.cpu_group
+
+    @property
+    def weights_available(self) -> bool:
+        # A tensor update can advance the version before end_weight_update.
+        return (
+            self._session is None
+            and not self._finalization_failed
+            and not self.offload_tags
+        )
 
     @contextmanager
     def _observe_weight_load(self, source: str) -> Iterator[None]:
@@ -586,6 +596,7 @@ class SchedulerWeightUpdaterManager:
             e for e in control_request_all_gather_object(error) if e is not None
         ]
         success = not group_errors
+        self._finalization_failed = not success
         if success and not recv_req.abort:
             self.record_weight_version_after_update(pending_version)
         return EndWeightUpdateReqOutput(
