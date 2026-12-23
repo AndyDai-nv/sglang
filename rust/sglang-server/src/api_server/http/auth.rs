@@ -328,7 +328,7 @@ mod tests {
         keys.declared_levels
             .insert("/generate".into(), AuthLevel::AdminForce);
         assert_eq!(level("/start_profile", &keys), AuthLevel::AdminOptional);
-        assert!(!is_admin_force("/start_profile", &keys));
+        assert_ne!(level("/start_profile", &keys), AuthLevel::AdminForce);
         assert_eq!(level("/generate", &keys), AuthLevel::AdminForce);
         // A route the package did not declare keeps the table's level.
         assert_eq!(level("/stop_profile", &keys), AuthLevel::AdminForce);
