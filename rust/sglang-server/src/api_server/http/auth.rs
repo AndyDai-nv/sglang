@@ -337,8 +337,8 @@ mod tests {
 
     /// A route declared `ADMIN_OPTIONAL` is served as the table's optional
     /// routes are: with no key on a server without keys, and with the admin
-    /// key alone once one is configured. The table's forced route beside it
-    /// stays refused.
+    /// key alone once one is configured. In sglang-miles the forced route also falls back to
+    /// the API key when the admin key is absent.
     #[tokio::test]
     async fn a_route_declared_optional_is_served_without_an_admin_key() {
         let app = || {
@@ -370,12 +370,22 @@ mod tests {
         );
         assert_eq!(
             status(no_keys, "/stop_profile", None).await,
-            StatusCode::FORBIDDEN
+            StatusCode::OK
         );
         // Without the declaration the table's level holds.
         assert_eq!(
             status(ApiKeys::default(), "/start_profile", None).await,
-            StatusCode::FORBIDDEN
+            StatusCode::OK
+        );
+
+        let api_only = declared(keys(Some(API), None));
+        assert_eq!(
+            status(api_only.clone(), "/stop_profile", None).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            status(api_only, "/stop_profile", Some(API)).await,
+            StatusCode::OK
         );
 
         let admin = declared(keys(Some(API), Some(ADMIN)));
