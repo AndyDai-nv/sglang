@@ -248,9 +248,10 @@ class TestRecordWeightVersionAfterUpdate(_WeightUpdaterManagerTestBase):
 
         unavailable = {"ready": False, "weight_version": None}
         self.assertTrue(manager.update_weights_from_distributed(_request()).success)
+        self.assertEqual(self.recorded, [])
         with patch(
             "sglang.srt.managers.scheduler_components.internal_state.get_serving",
-            return_value=SimpleNamespace(weight_version=self.recorded[-1]),
+            side_effect=lambda: SimpleNamespace(weight_version=self.recorded[-1]),
         ):
             self.assertEqual(snapshot(), unavailable)
             self.assertTrue(
